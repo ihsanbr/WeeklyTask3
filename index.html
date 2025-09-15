@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kalkulator Sederhana - Grid</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --panel:#0b1220;
+      --accent:#06b6d4;
+      --btn:#1f2937;
+      --btn-hover:#2b3440;
+      --text:#e6eef8;
+      --muted:#9aa7b8;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(135deg,#071026 0%, #0c1726 100%);
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color:var(--text);
+      padding:24px;
+    }
+
+    .calculator{
+      width:100%;
+      max-width:380px;
+      background:linear-gradient(180deg,var(--panel), #08101a);
+      border-radius:16px;
+      box-shadow:0 10px 30px rgba(2,6,23,0.6);
+      padding:20px;
+      display:grid;
+      grid-template-rows: auto 1fr;
+      gap:16px;
+    }
+
+    /* Bagian tampilan hasil */
+    .display{
+      background:transparent;
+      padding:12px;
+      border-radius:10px;
+      display:flex;
+      flex-direction:column;
+      align-items:flex-end;
+      gap:6px;
+      min-height:78px;
+    }
+    .history{
+      color:var(--muted);
+      font-size:0.9rem;
+      white-space:nowrap;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      max-width:100%;
+    }
+    .result{
+      font-size:1.8rem;
+      font-weight:600;
+      letter-spacing:0.5px;
+      word-break:break-all;
+    }
+
+    /* Grid tombol kalkulator */
+    .keys{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      grid-auto-rows:64px;
+      gap:12px;
+    }
+
+    button.key{
+      border:0;
+      outline:0;
+      border-radius:12px;
+      background:var(--btn);
+      color:var(--text);
+      font-size:1.1rem;
+      box-shadow: 0 2px 0 rgba(0,0,0,0.4) inset;
+      cursor:pointer;
+      transition:transform .08s ease, background .12s ease;
+      user-select:none;
+    }
+    button.key:active{transform:translateY(1px) scale(.998)}
+    button.key:hover{background:var(--btn-hover)}
+
+    button.op{
+      background:linear-gradient(180deg,var(--accent), #0ea5b7);
+      color:#06202a;
+      font-weight:600;
+      box-shadow: 0 6px 18px rgba(212, 119, 6, 0.12);
+    }
+
+    button.wide{grid-column: span 2;}
+    button.tall{grid-row: span 2;}
+
+    .kbd-hint{
+      font-size:0.8rem;
+      color:var(--muted);
+      text-align:center;
+      margin-top:8px;
+    }
+
+    /* Responsif untuk layar kecil */
+    @media (max-width:420px){
+      .keys{grid-auto-rows:56px; gap:10px}
+      .result{font-size:1.5rem}
+    }
+  </style>
+</head>
+<body>
+  <main class="calculator" role="application" aria-label="Kalkulator Sederhana">
+    <section class="display" aria-live="polite">
+      <div class="history" id="history">&nbsp;</div>
+      <div class="result" id="result">0</div>
+    </section>
+
+    <section>
+      <div class="keys" id="keys">
+        <button class="key op" data-action="clear">CE</button>
+        <button class="key" data-action="back">⌫</button>
+        <button class="key" data-value="%">%</button>
+        <button class="key op" data-value="/">÷</button>
+
+        <button class="key" data-value="7">7</button>
+        <button class="key" data-value="8">8</button>
+        <button class="key" data-value="9">9</button>
+        <button class="key op" data-value="*">×</button>
+
+        <button class="key" data-value="4">4</button>
+        <button class="key" data-value="5">5</button>
+        <button class="key" data-value="6">6</button>
+        <button class="key op" data-value="-">−</button>
+
+        <button class="key" data-value="1">1</button>
+        <button class="key" data-value="2">2</button>
+        <button class="key" data-value="3">3</button>
+        <button class="key op" data-value="+">+</button>
+
+        <button class="key" data-value="0">0</button>
+        <button class="key" data-value=".">.</button>
+        <button class="key wide op" data-action="equals">=</button>
+    </section>
+  </main>
+
+  <script>
+    (function(){
+      const historyEl = document.getElementById('history');
+      const resultEl = document.getElementById('result');
+      const keys = document.getElementById('keys');
+
+      let expression = '';
+      let lastResult = '';
+
+      // Fungsi untuk memperbarui tampilan layar kalkulator
+      function updateDisplay(){
+        historyEl.textContent = expression || '\u00A0';
+        resultEl.textContent = lastResult || '0';
+      }
+
+      // Fungsi evaluasi ekspresi matematika secara aman
+      function safeEval(expr){
+        // Batasi hanya angka, operator, tanda kurung, desimal, persen
+        if(!/^[0-9+\-*/().%\s]*$/.test(expr)) return 'Error';
+        try{
+          // Ubah persen (contoh: 50% jadi (50/100))
+          const normalized = expr.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+          // Ganti simbol × ÷ − dengan operator JS
+          const jsExpr = normalized.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-');
+          // Gunakan eval untuk menghitung ekspresi
+          // eslint-disable-next-line no-eval
+          const val = eval(jsExpr);
+          if(typeof val === 'number' && !isFinite(val)) return 'Error';
+          // Membulatkan hasil ke 12 digit desimal
+          return (Math.round((val + Number.EPSILON) * 1e12) / 1e12).toString();
+        }catch(e){
+          return 'Error';
+        }
+      }
+
+      // Event klik tombol kalkulator
+      keys.addEventListener('click', (e)=>{
+        const btn = e.target.closest('button');
+        if(!btn) return;
+        const val = btn.dataset.value;
+        const action = btn.dataset.action;
+
+        if(action === 'clear'){
+          // Tombol Clear: hapus semua ekspresi dan hasil
+          expression=''; lastResult=''; updateDisplay(); return;
+        }
+        if(action === 'back'){
+          // Tombol Backspace: hapus 1 karakter terakhir
+          expression = expression.slice(0,-1); updateDisplay(); return;
+        }
+        if(action === 'equals'){
+          // Tombol = : evaluasi ekspresi
+          if(!expression) return;
+          const res = safeEval(expression);
+          lastResult = res;
+          expression = '';
+          updateDisplay();
+          return;
+        }
+
+        // Input normal (angka, operator, titik, persen)
+        if(val){
+          // Aturan input sederhana untuk menghindari operator ganda
+          if(/[+\-*/.%]/.test(val)){
+            // Jika kosong, hanya boleh minus diawal
+            if(!expression && val !== '-') return;
+            // Hindari operator berurutan (kecuali . dan %)
+            if(/[+\-*/]/.test(val) && /[+\-*/]$/.test(expression)){
+              expression = expression.slice(0,-1) + val; updateDisplay(); return;
+            }
+          }
+          expression += val;
+          updateDisplay();
+        }
+      });
+
+      // Dukungan keyboard
+      window.addEventListener('keydown', (e)=>{
+        const key = e.key;
+        if(key === 'Enter'){ 
+          e.preventDefault(); 
+          document.querySelector('button[data-action="equals"]').click(); 
+          return; 
+        }
+        if(key === 'Escape'){ 
+          e.preventDefault(); 
+          document.querySelector('button[data-action="clear"]').click(); 
+          return; 
+        }
+        if(key === 'Backspace'){ 
+          e.preventDefault(); 
+          document.querySelector('button[data-action="back"]').click(); 
+          return; 
+        }
+        if(/^[0-9]$/.test(key) || key === '.' ){
+          document.querySelector(`button[data-value="${key}"]`)?.click(); 
+          return;
+        }
+        if(key === '+' || key === '-' || key === '*' || key === '/'){
+          document.querySelector(`button[data-value="${key}"]`)?.click(); 
+          return;
+        }
+        if(key === '%'){
+          document.querySelector('button[data-value="%"]')?.click(); 
+          return;
+        }
+      });
+
+      // Inisialisasi tampilan awal
+      updateDisplay();
+    })();
+  </script>
+</body>
+</html>
